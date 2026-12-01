@@ -318,7 +318,59 @@
       </div>
     </section>
 
-    <!-- SLOT: calculator (member3) - replace this line with your section -->
+    <!-- 4. CALCULATOR (white) -->
+    <section id="simulator" class="py-20 bg-white border-b border-slate-100">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="card p-8 sm:p-12 shadow-xl reveal-scale">
+          <div class="text-center space-y-3 mb-10">
+            <span class="eyebrow">Interactive tariff simulator</span>
+            <h2 class="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-slate-900">See your <span class="gradient-purple-blue">exact rupee savings</span> in real time</h2>
+            <p class="text-slate-600 text-sm sm:text-base max-w-2xl mx-auto">Slide to test a simple change. Calculations use Sri Lankan domestic block tariffs, including unit rates and fixed charges.</p>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-7 space-y-6">
+              <div class="space-y-3">
+                <div class="flex justify-between items-center text-sm">
+                  <label for="acHours" class="font-semibold text-slate-900">Air conditioner reduction per night</label>
+                  <output id="acHoursDisplay" for="acHours" class="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded text-xs">1.5 Hours Less</output>
+                </div>
+                <input type="range" id="acHours" min="0" max="6" step="0.5" value="1.5" class="w-full cursor-pointer">
+                <div class="flex justify-between text-[11px] text-slate-500"><span>0 hrs</span><span>3 hrs</span><span>6 hrs</span></div>
+              </div>
+
+              <div class="space-y-3">
+                <div class="flex justify-between items-center text-sm">
+                  <label for="baseUnits" class="font-semibold text-slate-900">Your average monthly units (kWh)</label>
+                  <output id="baseUnitsDisplay" for="baseUnits" class="font-mono font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded text-xs">195 Units</output>
+                </div>
+                <input type="range" id="baseUnits" min="60" max="360" step="5" value="195" class="w-full cursor-pointer">
+                <div class="flex justify-between text-[11px] text-slate-500"><span>60</span><span>120</span><span>180</span><span>300+</span></div>
+              </div>
+
+              <label class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-100/70">
+                <span class="flex items-center gap-3 text-xs sm:text-sm text-slate-700 font-medium">
+                  <input type="checkbox" id="fridgeDefrost" class="w-4 h-4 rounded text-indigo-600" checked>
+                  Optimise fridge temperature &amp; seals
+                </span>
+                <span class="text-xs font-semibold text-indigo-700 whitespace-nowrap">+15 kWh/mo saved</span>
+              </label>
+            </div>
+
+            <div class="lg:col-span-5 p-6 rounded-2xl bg-gradient-to-br from-indigo-50/50 via-white to-purple-50/50 border-2 border-indigo-200 text-center space-y-4 shadow-md">
+              <p class="text-xs uppercase tracking-wider text-indigo-700 font-bold">Estimated monthly saving</p>
+              <div>
+                <p class="text-4xl sm:text-5xl font-extrabold tracking-tight"><span class="text-2xl text-indigo-600 font-display">Rs.</span> <span id="savingsRupees" class="gradient-purple-blue font-mono">0</span></p>
+                <p class="text-xs text-slate-600 mt-1">Per year: <strong id="savingsAnnual" class="text-slate-900 font-mono">Rs. 0</strong></p>
+              </div>
+              <div id="tariffTierNote" class="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 text-left" aria-live="polite"></div>
+              <a href="#pilot" class="btn gradient-purple-blue-bg gradient-purple-blue-glow w-full !py-3 text-xs uppercase tracking-wider">Join the pilot to lock in these savings</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
 
         <!-- 5. ADVANTAGE (dark) -->
     <section id="advantage" class="metallic-black-hero py-20 md:py-28">
@@ -361,7 +413,53 @@
       </div>
     </section>
 
-    <!-- SLOT: safety (member3) - replace this line with your section -->
+     <!-- 6. SAFETY (white) -->
+    <section id="safety" class="py-20 md:py-28 bg-white border-b border-slate-100">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-12 items-center">
+        <div class="lg:col-span-7 space-y-6 reveal-on-scroll">
+          <span class="eyebrow">Rigorous electrical safety</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Your family's safety is <span class="gradient-purple-blue">non-negotiable</span></h2>
+          <p class="text-slate-600 text-base sm:text-lg">We only use safe measurement methods, and nothing on your mains wiring is touched by you.</p>
+
+          <div class="space-y-4">
+            <div class="card p-4 flex gap-4 !rounded-2xl">
+              <div class="icon-box !w-10 !h-10 !text-base bg-indigo-50 border border-indigo-100 shrink-0">📷</div>
+              <div><h3 class="font-bold text-slate-900">Non-invasive optical sensing</h3>
+              <p class="text-slate-600 text-sm mt-1">Meter reading via photo, and an optical reader placed on the outside of the utility meter's pulse LED. No wires are tapped or disturbed.</p></div>
+            </div>
+            <div class="card p-4 flex gap-4 !rounded-2xl">
+              <div class="icon-box !w-10 !h-10 !text-base bg-blue-50 border border-blue-100 shrink-0">🔋</div>
+              <div><h3 class="font-bold text-slate-900">Low-voltage battery proxy sensors</h3>
+              <p class="text-slate-600 text-sm mt-1">Battery-powered sensors measure surface temperature, humidity and vibration on hardwired equipment such as geysers and outdoor AC units, with zero electrical contact.</p></div>
+            </div>
+            <div class="card p-4 flex gap-4 !rounded-2xl">
+              <div class="icon-box !w-10 !h-10 !text-base bg-purple-50 border border-purple-100 shrink-0">👷</div>
+              <div><h3 class="font-bold text-slate-900">Qualified electrician protocol</h3>
+              <p class="text-slate-600 text-sm mt-1">Users never open or alter mains circuits. Any panel work is done by a certified electrician following Sri Lankan wiring regulations.</p></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-5 card p-6 shadow-xl reveal-scale space-y-4" aria-label="Safety architecture">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+            <span class="text-xs font-mono font-bold text-slate-500 uppercase">Non-invasive architecture</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Low risk by design</span>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center gap-3">
+            <div><p class="text-xs font-bold text-slate-900">Meter LED optical pulse reader</p><p class="text-[11px] text-slate-500">Mounts on the outside of the meter casing</p></div>
+            <span class="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200 whitespace-nowrap">0V contact</span>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center gap-3">
+            <div><p class="text-xs font-bold text-slate-900">Surface proxy sensor</p><p class="text-[11px] text-slate-500">Temperature, humidity &amp; vibration</p></div>
+            <span class="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 whitespace-nowrap">3V coin cell</span>
+          </div>
+          <dl class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+            <div class="flex justify-between"><dt class="text-slate-600 font-medium">Meter seal tampering</dt><dd class="text-indigo-700 font-bold">None</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-600 font-medium">Mains installation</dt><dd class="text-slate-900 font-semibold">Licensed pro only</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </section>
 
         <!-- 7. TEAM (dark) -->
     <section id="team" class="metallic-black-hero py-20 md:py-28">
@@ -420,9 +518,101 @@
       </div>
     </section>
 
-    <!-- SLOT: pilot (member3) - replace this line with your section -->
+    <!-- 8. PILOT FORM (white) -->
+    <section id="pilot" class="py-20 md:py-28 bg-white border-b border-slate-100">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="card p-8 sm:p-12 shadow-xl reveal-scale">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <span class="eyebrow">Cohort 1: 5 to 10 homes only</span>
+            <span class="text-xs text-slate-500 font-medium">Free hardware setup for selected homes</span>
+          </div>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 tracking-tight">Join the <span class="gradient-purple-blue">WattWhy LK</span> pilot program</h2>
+          <p class="text-slate-600 text-sm sm:text-base leading-relaxed mt-3 mb-8">We're accepting applications from <strong class="text-slate-900">5 to 10 Sri Lankan households</strong> for our first field test. Selected homes receive the sensing hub, proxy sensor pods and a complimentary energy audit.</p>
 
-    <!-- SLOT: faq (member3) - replace this line with your section -->
+          <form id="pilotForm" class="grid sm:grid-cols-2 gap-5" novalidate>
+            <div><label class="label" for="fullName">Full name *</label>
+              <input class="field" type="text" id="fullName" name="fullName" required autocomplete="name" placeholder="e.g. Priyantha Jayasuriya"></div>
+            <div><label class="label" for="phone">Phone / WhatsApp *</label>
+              <input class="field" type="tel" id="phone" name="phone" required autocomplete="tel" placeholder="077 123 4567"></div>
+            <div><label class="label" for="district">District *</label>
+              <select class="field" id="district" name="district" required>
+                <option value="" disabled selected>Select your district</option>
+                <option>Colombo</option><option>Gampaha</option><option>Kalutara</option>
+                <option>Kandy</option><option>Galle</option><option>Kurunegala</option>
+                <option>Other</option>
+              </select></div>
+            <div><label class="label" for="units">Average monthly units (kWh) *</label>
+              <select class="field" id="units" name="units" required>
+                <option value="" disabled selected>Choose approximate units</option>
+                <option value="61-90">61–90 units</option><option value="91-120">91–120 units</option>
+                <option value="121-180">121–180 units</option><option value="181-250">181–250 units</option>
+                <option value="250+">Over 250 units</option>
+              </select></div>
+            <div><label class="label" for="utility">Electricity provider *</label>
+              <select class="field" id="utility" name="utility" required>
+                <option value="CEB" selected>Ceylon Electricity Board (CEB)</option>
+                <option value="LECO">Lanka Electricity Company (LECO)</option>
+              </select></div>
+            <fieldset>
+              <legend class="label">Appliances in your home</legend>
+              <div class="flex flex-wrap gap-2 text-xs">
+                <label class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="appliances" value="AC" class="mr-1.5">AC unit(s)</label>
+                <label class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="appliances" value="Geyser" class="mr-1.5">Water heater</label>
+                <label class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" name="appliances" value="Pump" class="mr-1.5">Water pump</label>
+              </div>
+            </fieldset>
+
+            <div class="sm:col-span-2 pt-2">
+              <button type="submit" id="submitBtn" class="btn gradient-purple-blue-bg gradient-purple-blue-glow w-full">Submit pilot application</button>
+              <div id="formSuccess" class="hidden p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-center" role="status">
+                <p class="font-bold text-slate-900">Application received!</p>
+                <p class="text-xs text-slate-700 mt-1">Thank you. The WattWhy team will review your household profile and contact you about Cohort 1 deployment.</p>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+     <!-- 9. FAQ -->
+    <section id="faq" class="py-16 md:py-24 bg-slate-50/50">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+        <div class="reveal-on-scroll text-center space-y-3">
+          <h2 class="font-display font-extrabold text-3xl text-slate-900">Frequently asked questions</h2>
+          <p class="text-slate-600 text-sm">Everything you need to know about WattWhy LK and the pilot.</p>
+        </div>
+        <div id="faqAccordion" class="space-y-4">
+          <div class="faq-item rounded-2xl bg-white border border-slate-200 p-5 shadow-sm">
+            <button type="button" class="w-full flex justify-between items-center gap-4 text-left font-semibold text-slate-900" aria-expanded="false">
+              <span>Does WattWhy require cutting my CEB meter wires or breaking seals?</span>
+              <svg class="w-5 h-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <p class="hidden text-slate-600 text-sm leading-relaxed pt-3">No. WattWhy LK only uses non-invasive methods: an optical pulse sensor on the outer glass of your meter (counting the flashing LED), or camera-based reading. Your meter seals stay untouched.</p>
+          </div>
+          <div class="faq-item rounded-2xl bg-white border border-slate-200 p-5 shadow-sm">
+            <button type="button" class="w-full flex justify-between items-center gap-4 text-left font-semibold text-slate-900" aria-expanded="false">
+              <span>How does it know my AC or geyser usage without smart plugs?</span>
+              <svg class="w-5 h-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <p class="hidden text-slate-600 text-sm leading-relaxed pt-3">Hardwired appliances like 15A ACs and geysers can't safely use standard smart plugs. WattWhy recognises appliance signatures in the whole-home signal and adds coin-cell proxy sensors that detect heat and vibration when a compressor or heating element switches on.</p>
+          </div>
+          <div class="faq-item rounded-2xl bg-white border border-slate-200 p-5 shadow-sm">
+            <button type="button" class="w-full flex justify-between items-center gap-4 text-left font-semibold text-slate-900" aria-expanded="false">
+              <span>What happens during a power cut or when my Wi-Fi goes down?</span>
+              <svg class="w-5 h-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <p class="hidden text-slate-600 text-sm leading-relaxed pt-3">The hub is offline-first with non-volatile flash storage. During outages, sensor pods log readings locally, and everything reconciles automatically once power or connectivity returns.</p>
+          </div>
+          <div class="faq-item rounded-2xl bg-white border border-slate-200 p-5 shadow-sm">
+            <button type="button" class="w-full flex justify-between items-center gap-4 text-left font-semibold text-slate-900" aria-expanded="false">
+              <span>What does the pilot cost?</span>
+              <svg class="w-5 h-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <p class="hidden text-slate-600 text-sm leading-relaxed pt-3">For the 5 to 10 selected homes, the prototype hardware, proxy sensors and installation help are free, in exchange for your feedback and real-world testing data.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Footer -->
