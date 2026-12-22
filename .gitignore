@@ -1,0 +1,9 @@
+# Private: Wi-Fi and database details
+wifi_secrets.h
+.env
+
+# Local readings and scratch copies
+*.db
+*.db-*
+esp32/arduino_backup/
+__pycache__/
