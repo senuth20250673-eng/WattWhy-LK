@@ -77,7 +77,13 @@ void keepConnected() {
 
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("Waiting for Wi-Fi...");
-    return;  // the ESP32 reconnects by itself
+    // The Wi-Fi library stops retrying after some failures, so ask again.
+    static uint32_t lastJoin = 0;
+    if (millis() - lastJoin >= 20000) {
+      lastJoin = millis();
+      WiFi.reconnect();
+    }
+    return;
   }
   String id = "wattwhy-" + WiFi.macAddress();
   Serial.print("Connecting to the laptop... ");
