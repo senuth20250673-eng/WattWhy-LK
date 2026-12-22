@@ -50,6 +50,9 @@
   th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
   td + td, th + th { text-align: right; }
   summary { cursor: pointer; margin-top: 12px; }
+  .wrap { overflow-x: auto; }
+  #appliances td:first-child { font-weight: 600; }
+  #runs td, #runs th { white-space: nowrap; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -83,10 +86,18 @@
     <div id="chart"></div>
     <details><summary>Show as a table</summary><div class="scroll"><table id="table"></table></div></details>
   </section>
+
+  <section class="card" style="margin-top: 12px">
+    <h2>Appliances</h2>
+    <p class="muted">Estimated from steps in the total power. "Unknown" means something ran that doesn't match the kettle or fridge.</p>
+    <div class="wrap"><table id="appliances"></table></div>
+    <details><summary>Show each run</summary><div class="scroll"><table id="runs"></table></div></details>
+  </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const number = (v, digits = 0) => v.toLocaleString("en-US", {maximumFractionDigits: digits, minimumFractionDigits: digits});
+const sample = new URLSearchParams(location.search).get("sample") === "1" ? "sample=1" : "";
 let today = "", preset = 1, request = 0, data = null;
 
 function shift(day, n) {
@@ -108,7 +119,7 @@ function showError(e) { $("error").textContent = e ? e.message : ""; $("error").
 
 async function refreshLive() {
   try {
-    const live = await getJson("/api/live");
+    const live = await getJson("/api/live?" + sample);
     showError();
     $("sample").hidden = !live.sample;
     const last = live.latest;
@@ -137,14 +148,14 @@ async function loadHistory() {
   if (!start || !end) return;
   $("chart").classList.add("loading");
   try {
-    const result = await getJson(`/api/history?start=${start}&end=${end}`);
+    const result = await getJson(`/api/history?start=${start}&end=${end}&${sample}`);
     if (mine !== request) return;
     data = result;
     $("kwh").textContent = number(data.kwh, 2) + " kWh";
     $("peak").textContent = data.peak === null ? "–" : number(data.peak) + " W";
     $("title").textContent = data.kind === "day"
       ? `Average power every 10 minutes, ${dayLabel(start)} (watts)` : "Energy used each day (kWh)";
-    draw(); fillTable();
+    draw(); fillTable(); fillAppliances();
   } catch (e) { if (mine === request) showError(e); }
   finally { if (mine === request) $("chart").classList.remove("loading"); }
 }
@@ -152,13 +163,33 @@ async function loadHistory() {
 const label = p => data.kind === "day" ? p.t.slice(11, 16) : dayLabel(p.t);
 const value = p => p.value === null ? "No readings" : data.kind === "day" ? number(p.value) + " W" : number(p.value, 2) + " kWh";
 
-function fillTable() {
-  const table = $("table");
+function startTable(id) {
+  const table = $(id);
   table.replaceChildren();
-  const add = (cells, tag) => {
+  return (cells, tag) => {
     const row = table.insertRow();
     for (const text of cells) { const c = document.createElement(tag); c.textContent = text; row.append(c); }
   };
+}
+const duration = m => m < 60 ? number(m) + " min" : `${Math.floor(Math.round(m) / 60)} h ${Math.round(m) % 60} min`;
+
+function fillAppliances() {
+  const add = startTable("appliances"), addRun = startTable("runs");
+  add(["Appliance", "Runs", "Running time", "Energy"], "th");
+  for (const a of data.appliances)
+    add([a.name + (a.running ? " (on now)" : ""), number(a.count), duration(a.minutes), number(a.kwh, 2) + " kWh"], "td");
+  const known = data.appliances.reduce((sum, a) => sum + a.kwh, 0);
+  add(["Everything else", "–", "–", number(Math.max(0, data.kwh - known), 2) + " kWh"], "td");
+  addRun(["Started", "Appliance", "Lasted", "Power", "Energy"], "th");
+  const runs = data.appliances.flatMap(a => a.runs.map(r => ({...r, name: a.name})));
+  runs.sort((a, b) => b.start.localeCompare(a.start));
+  for (const r of runs)
+    addRun([new Date(r.start).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}),
+            r.name, r.running ? "On now" : duration(r.minutes), number(r.watts) + " W", number(r.kwh, 2) + " kWh"], "td");
+}
+
+function fillTable() {
+  const add = startTable("table");
   add(data.kind === "day" ? ["Time", "Average power"] : ["Date", "Energy"], "th");
   data.points.forEach(p => add([label(p), value(p)], "td"));
 }

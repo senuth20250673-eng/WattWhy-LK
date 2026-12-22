@@ -77,4 +77,6 @@ The ESP32 counts turns of the meter's disc and sends watts over Wi-Fi to Mosquit
 3. Install PostgreSQL 18 in `D:\PostgreSQL\18` (conda-forge package), then run `python setup_database.py` once.
 4. Double-click `start_wattwhy.bat`, then open <http://localhost:8050>.
 
+The dashboard estimates kettle and fridge use from steps in the total power. Edit the limits at the top of `appliances.py`. To see it with made-up data, run `python sample_data.py add` and open <http://localhost:8050/?sample=1>. Run `python sample_data.py remove` to delete that data.
+
 Never commit `wifi_secrets.h`, `.env` or `*.db`.
