@@ -1,6 +1,5 @@
 """WattWhy dashboard. Run it, then open http://localhost:8050 on this laptop."""
 import json
-import os
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,11 +7,12 @@ from urllib.parse import parse_qs, urlparse
 
 import psycopg
 
+from appliances import APPLIANCES, UNKNOWN, find_runs
 from Receiver import TOPIC, database_url
+from sample_data import SAMPLE_TOPIC
 
 PAGE = Path(__file__).resolve().parent / "dashboard.html"
 TIME_ZONE = "Asia/Colombo"
-SHOWN_TOPIC = os.environ.get("DASHBOARD_TOPIC", TOPIC)
 MAX_DAYS = 366
 
 # Each reading is the power until the next one. After a gap of more than a
@@ -33,18 +33,48 @@ def connect():
                            options=f"-c timezone={TIME_ZONE}")
 
 
-def live():
+def live(topic):
     with connect() as db:
         row = db.execute(
             "SELECT ts, power_w, EXTRACT(EPOCH FROM now() - ts) FROM readings "
-            "WHERE topic = %s ORDER BY ts DESC LIMIT 1", (SHOWN_TOPIC,)).fetchone()
+            "WHERE topic = %s ORDER BY ts DESC LIMIT 1", (topic,)).fetchone()
         today = db.execute("SELECT current_date").fetchone()[0]
-    return {"today": today.isoformat(), "sample": SHOWN_TOPIC != TOPIC,
+    return {"today": today.isoformat(), "sample": topic != TOPIC,
             "latest": row and {"ts": row[0].isoformat(), "watts": row[1], "age": float(row[2])}}
 
 
-def history(start, end):
-    args = {"topic": SHOWN_TOPIC, "start": start, "end": end}
+def appliance_summary(db, topic, start, end):
+    """Running time and energy of each appliance within the chosen dates."""
+    # Start early, so that something already on at midnight is recognised.
+    rows = db.execute("""
+        SELECT ts, power_w, now(), %(start)s::date::timestamptz, (%(end)s::date + 1)::timestamptz
+        FROM readings WHERE topic = %(topic)s
+          AND ts >= %(start)s::date::timestamptz - interval '3 hours'
+          AND ts < (%(end)s::date + 1)::timestamptz
+        ORDER BY ts""", {"topic": topic, "start": start, "end": end}).fetchall()
+    summary = {name: {"name": name, "count": 0, "minutes": 0, "kwh": 0, "running": False, "runs": []}
+               for name in [*APPLIANCES, UNKNOWN]}
+    if not rows:
+        return list(summary.values())
+    now, first, last = rows[0][2:]
+    for run in find_runs([row[:2] for row in rows], now):
+        run.start, run.end = max(run.start, first), min(run.end, last)
+        if run.end <= run.start:
+            continue
+        item = summary[run.name]
+        length = (run.end - run.start).total_seconds() / 60
+        item["count"] += 1
+        item["minutes"] += length
+        item["kwh"] += run.kwh
+        item["running"] |= run.running
+        item["runs"].append({"start": run.start.isoformat(), "end": run.end.isoformat(),
+                             "minutes": length, "watts": run.watts, "kwh": run.kwh,
+                             "running": run.running})
+    return list(summary.values())
+
+
+def history(topic, start, end):
+    args = {"topic": topic, "start": start, "end": end}
     with connect() as db:
         kwh, peak = db.execute(ENERGY + """
             SELECT COALESCE(sum(power_w * secs), 0) / 3600000, max(power_w) FROM r""",
@@ -62,25 +92,27 @@ def history(start, end):
             days = [start + timedelta(n) for n in range((end - start).days + 1)]
             points = [{"t": d.isoformat(), "value": None if d not in found else float(found[d])}
                       for d in days]
+        appliances = appliance_summary(db, topic, start, end)
     return {"kwh": float(kwh), "peak": peak, "kind": "day" if start == end else "range",
-            "points": points}
+            "points": points, "appliances": appliances}
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
+        query = parse_qs(url.query)
+        topic = SAMPLE_TOPIC if query.get("sample") == ["1"] else TOPIC
         try:
             if url.path == "/":
                 return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             if url.path == "/api/live":
-                return self.reply_json(200, live())
+                return self.reply_json(200, live(topic))
             if url.path == "/api/history":
-                query = parse_qs(url.query)
                 start = date.fromisoformat(query["start"][0])
                 end = date.fromisoformat(query["end"][0])
                 if not 0 <= (end - start).days < MAX_DAYS:
                     raise ValueError
-                return self.reply_json(200, history(start, end))
+                return self.reply_json(200, history(topic, start, end))
             self.reply_json(404, {"error": "Not found"})
         except (KeyError, ValueError):
             self.reply_json(400, {"error": "Choose a valid date range of up to a year."})
