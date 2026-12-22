@@ -67,3 +67,14 @@ The form validates in the browser and shows a success message, but it does **not
 ## Logo
 
 The original yellow/black logo was recoloured to the page palette (blue → indigo → purple gradient mark, light text on dark). Use `logo-full-dark.png` on dark backgrounds and `logo-full-light.png` on white ones.
+
+## Meter readings (ESP32, MQTT and PostgreSQL)
+
+The ESP32 counts turns of the meter's disc and sends watts over Wi-Fi to Mosquitto. `Receiver.py` saves each reading in `wattwhy.db`, then copies it to PostgreSQL. If PostgreSQL stops, unsent readings are sent when it is back. `dashboard.py` shows live power, kWh and past readings.
+
+1. Copy `esp32/wattwhy_meter/wifi_secrets.example.h` to `wifi_secrets.h` and fill it in.
+2. Run `pip install -r requirements.txt`.
+3. Install PostgreSQL 18 in `D:\PostgreSQL\18` (conda-forge package), then run `python setup_database.py` once.
+4. Double-click `start_wattwhy.bat`, then open <http://localhost:8050>.
+
+Never commit `wifi_secrets.h`, `.env` or `*.db`.

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WattWhy dashboard</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --series: #257de0; --border: rgba(11,11,11,.10);
+    --warning: #fbb315;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --series: #338ced; --border: rgba(255,255,255,.10);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  h2 { font-size: 15px; margin: 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .muted { color: var(--ink-2); font-size: 13px; }
+  .hero { font-size: 48px; font-weight: 600; line-height: 1.15; }
+  .notice { border-left: 4px solid var(--warning); margin-bottom: 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 24px 0 12px; }
+  button, input { font: inherit; color: inherit; background: var(--surface);
+                  border: 1px solid var(--axis); border-radius: 6px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .stat { font-size: 26px; font-weight: 600; }
+  #chart { position: relative; margin-top: 12px; min-height: 260px; }
+  #chart.loading { opacity: .5; }
+  svg { display: block; width: 100%; height: 260px; }
+  svg text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .empty { padding: 100px 0; text-align: center; }
+  #tip { position: absolute; top: 0; pointer-events: none; background: var(--surface);
+         border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px;
+         box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }
+  #tip strong { display: block; }
+  .scroll { max-height: 320px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+  td + td, th + th { text-align: right; }
+  summary { cursor: pointer; margin-top: 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>WattWhy</h1>
+  <div id="sample" class="card notice" hidden><strong>Sample data.</strong> These are not real meter readings.</div>
+  <div id="error" class="card notice" role="alert" hidden></div>
+
+  <section class="card">
+    <h2>Power now</h2>
+    <div class="hero" id="now">–</div>
+    <div class="muted" id="updated">Loading…</div>
+  </section>
+
+  <div class="filters" role="group" aria-label="Dates to show">
+    <button data-days="1">Today</button>
+    <button data-days="7">Last 7 days</button>
+    <button data-days="30">Last 30 days</button>
+    <label>From <input type="date" id="start"></label>
+    <label>to <input type="date" id="end"></label>
+  </div>
+
+  <div class="stats">
+    <div class="card"><div class="muted">Energy used</div><div class="stat" id="kwh">–</div></div>
+    <div class="card"><div class="muted">Highest power</div><div class="stat" id="peak">–</div></div>
+  </div>
+
+  <section class="card">
+    <h2 id="title">Readings</h2>
+    <div id="chart"></div>
+    <details><summary>Show as a table</summary><div class="scroll"><table id="table"></table></div></details>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const number = (v, digits = 0) => v.toLocaleString("en-US", {maximumFractionDigits: digits, minimumFractionDigits: digits});
+let today = "", preset = 1, request = 0, data = null;
+
+function shift(day, n) {
+  const d = new Date(day + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const dayLabel = day => new Date(day + "T00:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"});
+
+async function getJson(url) {
+  let response;
+  try { response = await fetch(url); }
+  catch { throw new Error("The dashboard program has stopped. Start dashboard.py again."); }
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error);
+  return body;
+}
+function showError(e) { $("error").textContent = e ? e.message : ""; $("error").hidden = !e; }
+
+async function refreshLive() {
+  try {
+    const live = await getJson("/api/live");
+    showError();
+    $("sample").hidden = !live.sample;
+    const last = live.latest;
+    const fresh = last && last.age < 60;
+    $("now").textContent = fresh ? number(last.watts) + " W" : "No live reading";
+    $("updated").textContent = last
+      ? (fresh ? "Updated " : `Last reading was ${number(last.watts)} W, `) + new Date(last.ts).toLocaleString("en-GB")
+      : "No readings have been saved yet.";
+    if (today !== live.today) {
+      today = live.today;
+      if (preset) usePreset(preset);
+    }
+  } catch (e) { showError(e); $("now").textContent = "–"; $("updated").textContent = ""; }
+}
+
+function usePreset(days) {
+  preset = days;
+  $("end").value = today;
+  $("start").value = shift(today, 1 - days);
+  loadHistory();
+}
+
+async function loadHistory() {
+  document.querySelectorAll("[data-days]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.days === preset)));
+  const start = $("start").value, end = $("end").value, mine = ++request;
+  if (!start || !end) return;
+  $("chart").classList.add("loading");
+  try {
+    const result = await getJson(`/api/history?start=${start}&end=${end}`);
+    if (mine !== request) return;
+    data = result;
+    $("kwh").textContent = number(data.kwh, 2) + " kWh";
+    $("peak").textContent = data.peak === null ? "–" : number(data.peak) + " W";
+    $("title").textContent = data.kind === "day"
+      ? `Average power every 10 minutes, ${dayLabel(start)} (watts)` : "Energy used each day (kWh)";
+    draw(); fillTable();
+  } catch (e) { if (mine === request) showError(e); }
+  finally { if (mine === request) $("chart").classList.remove("loading"); }
+}
+
+const label = p => data.kind === "day" ? p.t.slice(11, 16) : dayLabel(p.t);
+const value = p => p.value === null ? "No readings" : data.kind === "day" ? number(p.value) + " W" : number(p.value, 2) + " kWh";
+
+function fillTable() {
+  const table = $("table");
+  table.replaceChildren();
+  const add = (cells, tag) => {
+    const row = table.insertRow();
+    for (const text of cells) { const c = document.createElement(tag); c.textContent = text; row.append(c); }
+  };
+  add(data.kind === "day" ? ["Time", "Average power"] : ["Date", "Energy"], "th");
+  data.points.forEach(p => add([label(p), value(p)], "td"));
+}
+
+function draw() {
+  const box = $("chart"), points = data.points;
+  box.replaceChildren();
+  if (!points.some(p => p.value !== null)) {
+    const empty = document.createElement("div");
+    empty.className = "empty muted"; empty.textContent = "No readings for these dates.";
+    box.append(empty); return;
+  }
+  const W = box.clientWidth, H = 260, L = 48, R = 12, T = 12, B = 28;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("tabindex", "0");
+  svg.setAttribute("aria-label", $("title").textContent + ". Use the left and right arrow keys to read values.");
+  const el = (name, attrs, text) => {
+    const e = document.createElementNS(ns, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.append(e); return e;
+  };
+  const max = Math.max(...points.map(p => p.value || 0)) || 1;
+  const rough = max / 4, power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map(m => m * power).find(s => s >= rough);
+  const top = Math.ceil(max / step - 1e-9) * step;
+  const digits = Math.max(0, -Math.floor(Math.log10(step)));
+  const y = v => T + (H - T - B) * (1 - v / top);
+  for (let i = 0; i * step <= top * 1.0001; i++) {
+    el("line", {x1: L, x2: W - R, y1: y(i * step), y2: y(i * step), stroke: i ? "var(--grid)" : "var(--axis)"});
+    el("text", {x: L - 8, y: y(i * step) + 4, "text-anchor": "end"}, number(i * step, digits));
+  }
+  const band = (W - L - R) / points.length;
+  const x = data.kind === "day" ? p => L + (W - L - R) * p.minute / 1440 : (p, i) => L + band * (i + .5);
+  if (data.kind === "day") {
+    for (let h = 0; h <= 24; h += W < 500 ? 6 : 3)
+      el("text", {x: L + (W - L - R) * h / 24, y: H - 8, "text-anchor": h === 24 ? "end" : "middle"}, String(h).padStart(2, "0") + ":00");
+    // A break in the line means no readings were received.
+    let runs = [], last = null;
+    for (const p of points) {
+      if (!last || p.minute - last.minute > 10) runs.push([]);
+      runs[runs.length - 1].push(p); last = p;
+    }
+    for (const run of runs) {
+      if (run.length === 1) el("circle", {cx: x(run[0]), cy: y(run[0].value), r: 4, fill: "var(--series)"});
+      else el("polyline", {points: run.map(p => `${x(p)},${y(p.value)}`).join(" "), fill: "none", stroke: "var(--series)",
+                           "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"});
+    }
+  } else {
+    const width = Math.max(1, Math.min(24, band - 2)), every = Math.ceil(56 / band);
+    points.forEach((p, i) => {
+      if (p.value) {
+        const h = y(0) - y(p.value), r = Math.min(4, h, width / 2), left = x(p, i) - width / 2;
+        el("path", {d: `M${left},${y(0)}v${r - h}q0,${-r} ${r},${-r}h${width - 2 * r}q${r},0 ${r},${r}v${h - r}z`, fill: "var(--series)"});
+      }
+      if (i % every === 0) el("text", {x: x(p, i), y: H - 8, "text-anchor": "middle"}, dayLabel(p.t));
+    });
+  }
+  const line = el("line", {y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden"});
+  const dot = el("circle", {r: 5, fill: "var(--series)", stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden"});
+  const tip = document.createElement("div");
+  tip.id = "tip"; tip.hidden = true;
+  const strong = document.createElement("strong"), small = document.createElement("span");
+  small.className = "muted"; tip.append(strong, small);
+  tip.setAttribute("aria-live", "polite");
+  let current = -1;
+  const show = i => {
+    current = i;
+    const p = points[i], px = x(p, i);
+    strong.textContent = value(p); small.textContent = label(p); tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, px + 12)) + "px";
+    line.setAttribute("x1", px); line.setAttribute("x2", px); line.setAttribute("visibility", "visible");
+    if (data.kind === "day") {
+      dot.setAttribute("cx", px); dot.setAttribute("cy", y(p.value)); dot.setAttribute("visibility", "visible");
+    }
+  };
+  const hide = () => { current = -1; tip.hidden = true; line.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", e => {
+    const px = e.clientX - svg.getBoundingClientRect().left;
+    let best = 0;
+    points.forEach((p, i) => { if (Math.abs(x(p, i) - px) < Math.abs(x(points[best], best) - px)) best = i; });
+    show(best);
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => { if (current < 0) show(points.length - 1); });
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      show(Math.max(0, Math.min(points.length - 1, current + (e.key === "ArrowLeft" ? -1 : 1))));
+    }
+  });
+  box.append(svg, tip);
+}
+
+document.querySelectorAll("[data-days]").forEach(b => b.addEventListener("click", () => usePreset(+b.dataset.days)));
+for (const id of ["start", "end"]) $(id).addEventListener("change", () => { preset = 0; loadHistory(); });
+let resizing;
+addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => data && draw(), 150); });
+refreshLive();
+setInterval(refreshLive, 5000);
+setInterval(() => { if ($("end").value === today && $("tip")?.hidden !== false) loadHistory(); }, 60000);
+</script>
+</body>
+</html>
