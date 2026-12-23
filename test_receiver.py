@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import Receiver
 
@@ -70,6 +71,17 @@ class ReceiverTest(unittest.TestCase):
         old.close()
         self.db = Receiver.open_local()
         self.assertEqual(Receiver.send_unsent(self.db, FakePostgres()), 1)
+
+    def test_fridge_message_is_saved_and_sent(self):
+        self.db = Receiver.open_local()
+        for payload in (b'{"temp_c": 4.25, "door_open": true}', b'{"temp_c": null, "door_open": false}',
+                        b'{"temp_c": 4, "door_open": "no"}', b'{"temp_c": 4}', b'broken'):
+            Receiver.on_message(None, self.db, SimpleNamespace(topic=Receiver.FRIDGE_TOPIC, payload=payload))
+        remote = FakePostgres()
+        self.assertEqual(Receiver.send_unsent(self.db, remote, "fridge_readings"), 2)
+        self.assertEqual([v[3:] for v in remote.rows.values()], [(4.25, True), (None, False)])
+        self.assertEqual(Receiver.send_unsent(self.db, remote, "fridge_readings"), 0)
+        self.assertEqual(self.unsent(), 0)
 
     def unsent(self):
         return self.db.execute("SELECT count(*) FROM readings WHERE sent = 0").fetchone()[0]

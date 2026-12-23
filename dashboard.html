@@ -93,6 +93,18 @@
     <div class="wrap"><table id="appliances"></table></div>
     <details><summary>Show each run</summary><div class="scroll"><table id="runs"></table></div></details>
   </section>
+
+  <section class="card" id="fridge" style="margin-top: 12px" hidden>
+    <h2>Fridge</h2>
+    <p class="muted" id="fridgeUpdated"></p>
+    <div class="stats">
+      <div><div class="muted">Temperature now</div><div class="stat" id="fridgeTemp">–</div></div>
+      <div><div class="muted">Door now</div><div class="stat" id="fridgeDoor">–</div></div>
+      <div><div class="muted">Coldest to warmest</div><div class="stat" id="fridgeRange">–</div></div>
+      <div><div class="muted">Door openings</div><div class="stat" id="fridgeCount">–</div></div>
+    </div>
+    <details><summary>Show each door opening</summary><div class="scroll"><table id="openings"></table></div></details>
+  </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -146,6 +158,7 @@ async function loadHistory() {
   document.querySelectorAll("[data-days]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.days === preset)));
   const start = $("start").value, end = $("end").value, mine = ++request;
   if (!start || !end) return;
+  refreshFridge();
   $("chart").classList.add("loading");
   try {
     const result = await getJson(`/api/history?start=${start}&end=${end}&${sample}`);
@@ -186,6 +199,29 @@ function fillAppliances() {
   for (const r of runs)
     addRun([new Date(r.start).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}),
             r.name, r.running ? "On now" : duration(r.minutes), number(r.watts) + " W", number(r.kwh, 2) + " kWh"], "td");
+}
+
+const degrees = v => number(v, 1) + " °C";
+async function refreshFridge() {
+  const start = $("start").value, end = $("end").value;
+  if (sample || !start || !end) return;
+  let f;
+  try { f = await getJson(`/api/fridge?start=${start}&end=${end}`); }
+  catch { return; }  // the other sections already show the error
+  if (start !== $("start").value || end !== $("end").value) return;
+  $("fridge").hidden = !f.latest;
+  if (!f.latest) return;
+  const fresh = f.latest.age < 60;
+  $("fridgeUpdated").textContent = (fresh ? "Updated " : "No live reading. Last one was ") + new Date(f.latest.ts).toLocaleString("en-GB");
+  $("fridgeTemp").textContent = !fresh ? "–" : f.latest.temp === null ? "Sensor fault" : degrees(f.latest.temp);
+  $("fridgeDoor").textContent = !fresh ? "–" : f.latest.door_open ? "Open" : "Closed";
+  $("fridgeRange").textContent = f.low === null ? "–" : `${number(f.low, 1)} to ${degrees(f.high)}`;
+  $("fridgeCount").textContent = number(f.openings.length);
+  const add = startTable("openings");
+  add(["Opened", "Open for"], "th");
+  for (const o of f.openings.toReversed())
+    add([new Date(o.start).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit"}),
+         o.seconds < 60 ? number(o.seconds) + " s" : duration(o.seconds / 60)], "td");
 }
 
 function fillTable() {
@@ -294,6 +330,7 @@ let resizing;
 addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => data && draw(), 150); });
 refreshLive();
 setInterval(refreshLive, 5000);
+setInterval(refreshFridge, 5000);
 setInterval(() => { if ($("end").value === today && $("tip")?.hidden !== false) loadHistory(); }, 60000);
 </script>
 </body>

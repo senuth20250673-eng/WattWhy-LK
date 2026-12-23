@@ -8,12 +8,13 @@ from urllib.parse import parse_qs, urlparse
 import psycopg
 
 from appliances import APPLIANCES, UNKNOWN, find_runs
-from Receiver import TOPIC, database_url
+from Receiver import FRIDGE_TOPIC, TOPIC, database_url
 from sample_data import SAMPLE_TOPIC
 
 PAGE = Path(__file__).resolve().parent / "dashboard.html"
 TIME_ZONE = "Asia/Colombo"
 MAX_DAYS = 366
+MAX_GAP = timedelta(seconds=60)  # longer than this means readings were missing
 
 # Each reading is the power until the next one. After a gap of more than a
 # minute the meter was not being read, so only the first minute is counted.
@@ -97,6 +98,47 @@ def history(topic, start, end):
             "points": points, "appliances": appliances}
 
 
+def find_openings(changes, last_ts):
+    """Door openings as [(start, end), ...]. changes holds (ts, door_open,
+    previous ts) for each row where the door moved or readings were missing."""
+    openings, opened = [], None
+    for ts, door_open, previous in changes:
+        gap = previous is not None and ts - previous > MAX_GAP
+        if opened and (gap or not door_open):
+            # After a gap, only the time up to the last reading is known.
+            openings.append((opened, previous if gap else ts))
+            opened = None
+        if door_open and not opened:
+            opened = ts
+    if opened:
+        openings.append((opened, last_ts))
+    return openings
+
+
+def fridge(start, end):
+    args = {"topic": FRIDGE_TOPIC, "start": start, "end": end, "gap": MAX_GAP}
+    chosen = """topic = %(topic)s AND ts >= %(start)s::date::timestamptz
+                AND ts < (%(end)s::date + 1)::timestamptz"""
+    with connect() as db:
+        latest = db.execute(
+            "SELECT ts, temp_c, door_open, EXTRACT(EPOCH FROM now() - ts) FROM fridge_readings "
+            "WHERE topic = %(topic)s ORDER BY ts DESC LIMIT 1", args).fetchone()
+        low, high, last_ts = db.execute(
+            f"SELECT min(temp_c), max(temp_c), max(ts) FROM fridge_readings WHERE {chosen}",
+            args).fetchone()
+        changes = db.execute(f"""
+            SELECT ts, door_open, previous FROM (
+                SELECT ts, door_open, lag(ts) OVER w AS previous, lag(door_open) OVER w AS was_open
+                FROM fridge_readings WHERE {chosen} WINDOW w AS (ORDER BY ts)) r
+            WHERE door_open IS DISTINCT FROM was_open OR ts - previous > %(gap)s
+            ORDER BY ts""", args).fetchall()
+    return {"latest": latest and {"ts": latest[0].isoformat(), "temp": latest[1],
+                                  "door_open": latest[2], "age": float(latest[3])},
+            "low": low, "high": high,
+            "openings": [{"start": a.isoformat(), "seconds": (b - a).total_seconds()}
+                         for a, b in find_openings(changes, last_ts)]}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
@@ -107,11 +149,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             if url.path == "/api/live":
                 return self.reply_json(200, live(topic))
-            if url.path == "/api/history":
+            if url.path in ("/api/history", "/api/fridge"):
                 start = date.fromisoformat(query["start"][0])
                 end = date.fromisoformat(query["end"][0])
                 if not 0 <= (end - start).days < MAX_DAYS:
                     raise ValueError
+                if url.path == "/api/fridge":
+                    return self.reply_json(200, fridge(start, end))
                 return self.reply_json(200, history(topic, start, end))
             self.reply_json(404, {"error": "Not found"})
         except (KeyError, ValueError):
