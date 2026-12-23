@@ -15,9 +15,9 @@ const char* TOPIC = "wattwhy/home1/fridge";  // must match Receiver.py
 const int TEMP_PIN = 4;
 const int DOOR_PIN = 27;
 
-// Change this to true once the reed module is wired to D27. Until then, the
-// door is reported as unknown.
-const bool HAS_DOOR_SENSOR = false;
+// Set this to false when no reed module is wired to D27. The door is then
+// reported as unknown.
+const bool HAS_DOOR_SENSOR = true;
 
 // Most reed modules give LOW while the magnet is near. If the door shows as
 // open when it is closed, change this to false.
