@@ -84,6 +84,13 @@ class ReceiverTest(unittest.TestCase):
         self.assertEqual(Receiver.send_unsent(self.db, remote, "fridge_readings"), 0)
         self.assertEqual(self.unsent(), 0)
 
+    def test_second_copy_does_not_start(self):
+        self.db = Receiver.open_local()
+        with Receiver.only_copy():
+            with self.assertRaises(SystemExit):
+                Receiver.only_copy()
+        Receiver.only_copy().close()
+
     def unsent(self):
         return self.db.execute("SELECT count(*) FROM readings WHERE sent = 0").fetchone()[0]
 
