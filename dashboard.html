@@ -214,7 +214,7 @@ async function refreshFridge() {
   const fresh = f.latest.age < 60;
   $("fridgeUpdated").textContent = (fresh ? "Updated " : "No live reading. Last one was ") + new Date(f.latest.ts).toLocaleString("en-GB");
   $("fridgeTemp").textContent = !fresh ? "–" : f.latest.temp === null ? "Sensor fault" : degrees(f.latest.temp);
-  $("fridgeDoor").textContent = !fresh ? "–" : f.latest.door_open ? "Open" : "Closed";
+  $("fridgeDoor").textContent = !fresh ? "–" : f.latest.door_open === null ? "Not connected" : f.latest.door_open ? "Open" : "Closed";
   $("fridgeRange").textContent = f.low === null ? "–" : `${number(f.low, 1)} to ${degrees(f.high)}`;
   $("fridgeCount").textContent = number(f.openings.length);
   const add = startTable("openings");

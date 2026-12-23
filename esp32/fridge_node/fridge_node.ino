@@ -2,7 +2,7 @@
 // Wi-Fi (MQTT). Runs on its own ESP32, separate from the meter's.
 //
 // DHT11 temperature module: VCC to 3V3, GND to GND, data to D4.
-// Reed switch module (door): VCC to 3V3, GND to GND, DO to D18, with a magnet
+// Reed switch module (door): VCC to 3V3, GND to GND, DO to D27, with a magnet
 // on the door. Use 3V3, not VIN: 5 V on a pin can damage the ESP32.
 
 #include <WiFi.h>
@@ -13,7 +13,11 @@
 
 const char* TOPIC = "wattwhy/home1/fridge";  // must match Receiver.py
 const int TEMP_PIN = 4;
-const int DOOR_PIN = 18;
+const int DOOR_PIN = 27;
+
+// Change this to true once the reed module is wired to D27. Until then, the
+// door is reported as unknown.
+const bool HAS_DOOR_SENSOR = false;
 
 // Most reed modules give LOW while the magnet is near. If the door shows as
 // open when it is closed, change this to false.
@@ -29,7 +33,7 @@ PubSubClient mqtt(wifiClient);
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 
 bool readDoorOpen() {
-  return (digitalRead(DOOR_PIN) == LOW) != CLOSED_READS_LOW;
+  return HAS_DOOR_SENSOR && (digitalRead(DOOR_PIN) == LOW) != CLOSED_READS_LOW;
 }
 
 // How long the data pin stays at this level, in microseconds. -1 if too long.
@@ -141,7 +145,7 @@ void loop() {
 
   char message[64];
   snprintf(message, sizeof(message), "{\"temp_c\": %s, \"door_open\": %s}",
-           temp, doorOpen ? "true" : "false");
+           temp, !HAS_DOOR_SENSOR ? "null" : doorOpen ? "true" : "false");
   bool sent = mqtt.connected() && mqtt.publish(TOPIC, message);
   Serial.printf("%s %s\n", sent ? "Sent" : "NOT sent", message);
 }
