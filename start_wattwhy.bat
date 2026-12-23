@@ -4,7 +4,8 @@ cd /d "%~dp0"
 if not defined WATTWHY_PG_HOME set "WATTWHY_PG_HOME=D:\PostgreSQL"
 set "PG_BIN=%WATTWHY_PG_HOME%\18\Library\bin"
 
-netstat -an | findstr /r /c:":5432 .*LISTENING" >nul || start "WattWhy PostgreSQL" /min "%PG_BIN%\postgres.exe" -D "%WATTWHY_PG_HOME%\data"
+rem Only 127.0.0.1 counts: Tailscale also listens on 5432 when it shares the database.
+netstat -an | findstr /r /c:"127\.0\.0\.1:5432 .*LISTENING" >nul || start "WattWhy PostgreSQL" /min "%PG_BIN%\postgres.exe" -D "%WATTWHY_PG_HOME%\data"
 netstat -an | findstr /r /c:":1883 .*LISTENING" >nul || start "WattWhy Mosquitto" /min "%ProgramFiles%\Mosquitto\mosquitto.exe" -c wattwhy.conf -v
 timeout /t 3 /nobreak >nul
 start "WattWhy receiver" /min cmd /k python Receiver.py
