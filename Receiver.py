@@ -6,6 +6,7 @@ as unsent and are sent, without duplicates, once PostgreSQL is back.
 """
 import json
 import os
+import socket
 import sqlite3
 import threading
 import uuid
@@ -20,6 +21,7 @@ BROKER = "localhost"
 TOPIC = "wattwhy/home1/meter"
 FRIDGE_TOPIC = "wattwhy/home1/fridge"
 RETRY_SECONDS = 10
+LOCK_PORT = 18830  # held while running, so a second copy can't start
 BATCH_SIZE = 500
 
 # The values each table holds, besides uid, ts and topic
@@ -181,7 +183,20 @@ def on_message(client, db, msg):
     print("Saved:", power, "W")
 
 
+def only_copy():
+    """Holds a local port until this program ends. Two copies would save every
+    reading twice, so a second one stops here."""
+    lock = socket.socket()
+    try:
+        lock.bind(("127.0.0.1", LOCK_PORT))
+        lock.listen()
+    except OSError:
+        raise SystemExit("Receiver.py is already running. You can close this window.")
+    return lock
+
+
 def main():
+    lock = only_copy()  # keep this name: closing the port would release it
     db = open_local()
     url = database_url()
     if url:
