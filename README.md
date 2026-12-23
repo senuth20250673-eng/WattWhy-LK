@@ -79,4 +79,6 @@ The ESP32 counts turns of the meter's disc and sends watts over Wi-Fi to Mosquit
 
 The dashboard estimates kettle and fridge use from steps in the total power. Edit the limits at the top of `appliances.py`. To see it with made-up data, run `python sample_data.py add` and open <http://localhost:8050/?sample=1>. Run `python sample_data.py remove` to delete that data.
 
+The fridge has its own ESP32 (`esp32/fridge_node`). It sends the temperature and door state every 10 seconds, and straight away when the door opens or closes. The wiring is at the top of `fridge_node.ino`. Copy `wifi_secrets.example.h` to `wifi_secrets.h` in that folder too. The dashboard shows a Fridge section once its first reading arrives.
+
 Never commit `wifi_secrets.h`, `.env` or `*.db`.
